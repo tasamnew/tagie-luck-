@@ -35,23 +35,11 @@ class ProductViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         try:
             instance.delete()
-        except ProtectedError as exc:
-            related = sorted({
-                obj.__class__.__name__
-                for obj in exc.protected_objects
-            })
-            related_label = ', '.join(related) if related else 'related records'
-            return Response(
-                {
-                    'detail': (
-                        'Cannot delete this product because it is still used '
-                        f'by other records. Blocked by: {related_label}. '
-                        'Remove those related records first.'
-                    ),
-                    'related_objects': related,
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
+        except ProtectedError:
+            # Campaigns, tickets, payments, and draw history may reference this
+            # product. Remove it from dashboards/site without destroying them.
+            instance.is_active = False
+            instance.save(update_fields=['is_active', 'updated_at'])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def get_queryset(self):
