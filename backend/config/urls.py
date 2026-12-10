@@ -1,10 +1,17 @@
 from django.urls import path, include, re_path
 from django.contrib import admin
 from django.conf import settings
+from django.http import JsonResponse
 from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+
+def root_status(request):
+    return JsonResponse({'status': 'ok', 'api': '/api/'})
+
+
 urlpatterns = [
+    path('', root_status, name='root-status'),
     path('admin/', admin.site.urls),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
