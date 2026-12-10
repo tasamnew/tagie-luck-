@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: tagie-luck-backend
+    runtime: python
+    buildCommand: chmod +x build.sh && ./build.sh
+    startCommand: gunicorn config.wsgi:application
