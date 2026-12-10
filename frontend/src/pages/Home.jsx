@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
+import SafeImage from '../components/SafeImage';
 import { formatDate, unwrapList } from '../utils/campaigns';
 
 const CATEGORY_CARDS = [
@@ -12,19 +13,16 @@ const CATEGORY_CARDS = [
 ];
 
 function CampaignCard({ c }) {
-  const img = c.product_detail?.images?.[0]?.image;
+  const firstImage = c.product_detail?.images?.[0];
+  const img = firstImage?.image_url || firstImage?.image;
   return (
     <Link to={`/campaigns/${c.slug}`} className="card overflow-hidden group hover:shadow-lg transition">
       <div className="h-48 bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 relative overflow-hidden">
-        {img ? (
-          <img
-            src={img}
-            alt={c.product_detail?.name || c.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-          />
-        ) : (
-          <div className="w-full h-full grid place-items-center text-5xl">🎁</div>
-        )}
+        <SafeImage
+          src={img}
+          alt={c.product_detail?.name || c.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+        />
         <div className="absolute top-3 left-3 flex gap-2">
           <span className="px-2 py-1 rounded-full text-xs font-semibold bg-white/90 text-slate-800">
             {c.status}

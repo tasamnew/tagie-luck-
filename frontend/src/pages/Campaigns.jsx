@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/client';
+import SafeImage from '../components/SafeImage';
 import { formatDate, unwrapList } from '../utils/campaigns';
 
 export default function Campaigns() {
@@ -116,7 +117,8 @@ export default function Campaigns() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {campaigns.map((c) => {
-            const img = c.product_detail?.images?.[0]?.image;
+            const firstImage = c.product_detail?.images?.[0];
+            const img = firstImage?.image_url || firstImage?.image;
             return (
               <Link
                 to={`/campaigns/${c.slug}`}
@@ -124,17 +126,7 @@ export default function Campaigns() {
                 className="card overflow-hidden hover:shadow-lg transition"
               >
                 <div className="h-52 bg-slate-100 dark:bg-slate-800 relative">
-                  {img ? (
-                    <img
-                      src={img}
-                      alt={c.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full grid place-items-center text-5xl">
-                      🎁
-                    </div>
-                  )}
+                  <SafeImage src={img} alt={c.title} className="w-full h-full object-cover" />
                   <div className="absolute top-3 left-3 flex gap-2">
                     <span className="px-2 py-1 rounded-full text-xs font-semibold bg-white/90 text-slate-800">
                       {c.status}

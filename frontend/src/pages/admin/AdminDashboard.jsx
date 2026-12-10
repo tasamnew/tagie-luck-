@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import SafeImage, { resolveImageSrc } from '../../components/SafeImage';
 import api, { API_BASE_URL } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { unwrapList } from '../../utils/campaigns';
@@ -265,7 +266,7 @@ export default function AdminDashboard() {
                 <div className="mt-2 grid grid-cols-4 gap-2">
                   {imagePreviews.map((p, i) => (
                     <div key={i} className="relative">
-                      <img src={p.url} alt={p.name} className="h-20 w-full object-cover rounded-lg border border-slate-200 dark:border-slate-700" />
+                      <SafeImage src={p.url} alt={p.name} className="h-20 w-full object-cover rounded-lg border border-slate-200 dark:border-slate-700" />
                       <div className="text-[10px] truncate text-slate-500">{p.name}</div>
                     </div>
                   ))}
@@ -287,7 +288,7 @@ export default function AdminDashboard() {
               <div key={p.id} className="border border-slate-200 dark:border-slate-800 rounded-xl p-4">
                 <div className="flex gap-3">
                   <div className="w-16 h-16 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
-                    {p.images?.[0]?.image ? <img src={p.images[0].image} alt={p.name} className="w-full h-full object-cover" /> : <div className="w-full h-full grid place-items-center text-2xl">🎁</div>}
+                    <SafeImage src={p.images?.[0]?.image_url || p.images?.[0]?.image} alt={p.name} className="w-full h-full object-cover" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold truncate">{p.name}</div>
@@ -299,7 +300,7 @@ export default function AdminDashboard() {
                   <div className="mt-2 flex gap-2 flex-wrap">
                     {p.images.map(img => (
                       <div key={img.id} className="relative group">
-                        <img src={img.image} alt="" className="w-12 h-12 object-cover rounded border border-slate-200 dark:border-slate-700" />
+                        <SafeImage src={img.image_url || img.image} alt={p.name} className="w-12 h-12 object-cover rounded border border-slate-200 dark:border-slate-700" />
                         <button type="button" onClick={()=>deleteImage(img.id)} className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full w-4 h-4 text-[10px] leading-none hidden group-hover:block">×</button>
                       </div>
                     ))}
@@ -399,7 +400,7 @@ export default function AdminDashboard() {
                   </div>
                   <span className={`px-2 py-1 rounded-full text-xs font-semibold ${p.status==='approved'||p.status==='verified'?'bg-green-100 text-green-700':p.status==='pending'?'bg-amber-100 text-amber-700':p.status==='rejected'?'bg-red-100 text-red-700':'bg-slate-100 text-slate-700'}`}>{p.status}</span>
                 </div>
-                {p.proof_image && <div className="mt-2"><a href={p.proof_image.startsWith('http') ? p.proof_image : `${API_BASE_URL}${p.proof_image}`} target="_blank" rel="noreferrer" className="text-sm text-brand-600 underline">View/enlarge screenshot</a></div>}
+                {p.proof_image && <div className="mt-2"><a href={resolveImageSrc(p.proof_image)} target="_blank" rel="noreferrer" className="text-sm text-brand-600 underline">View/enlarge screenshot</a></div>}
                 {p.review_note && <div className="mt-2 text-xs text-slate-500">Review note: {p.review_note}</div>}
                 {p.status === 'pending' && (
                   <div className="mt-3 space-y-2">

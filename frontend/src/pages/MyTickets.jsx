@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api, { API_BASE_URL } from '../api/client';
+import api from '../api/client';
+import { resolveImageSrc } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 
 export default function MyTickets() {
@@ -108,7 +109,7 @@ export default function MyTickets() {
                       {p.ticket_numbers?.length > 0 && <div className="text-sm mt-2 text-green-700">Tickets: <span className="font-mono">{p.ticket_numbers.join(', ')}</span></div>}
                     </div>
                     <div className="flex items-center gap-3">
-                      {p.proof_image && <a className="text-sm text-brand-600 underline" href={p.proof_image.startsWith('http') ? p.proof_image : `${API_BASE_URL}${p.proof_image}`} target="_blank" rel="noreferrer">Receipt</a>}
+                      {p.proof_image && <a className="text-sm text-brand-600 underline" href={resolveImageSrc(p.proof_image)} target="_blank" rel="noreferrer">Receipt</a>}
                       <span className={`px-3 py-1 rounded-full text-xs font-semibold ${p.status==='approved'||p.status==='verified'?'bg-green-100 text-green-700':p.status==='pending'?'bg-amber-100 text-amber-700':p.status==='rejected'?'bg-red-100 text-red-700':'bg-slate-100 text-slate-700'}`}>{p.status}</span>
                     </div>
                   </div>

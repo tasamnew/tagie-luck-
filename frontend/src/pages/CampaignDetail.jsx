@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api/client';
+import SafeImage from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { formatDateTime, getCampaignAvailability } from '../utils/campaigns';
 
@@ -147,7 +148,7 @@ export default function CampaignDetail() {
   }
 
   const p = c.product_detail || {};
-  const img = p.images?.[0]?.image;
+  const img = p.images?.[0]?.image_url || p.images?.[0]?.image;
   const {
     isOpen,
     soldOut: isSoldOut,
@@ -195,19 +196,15 @@ export default function CampaignDetail() {
         <div>
           <div className="card overflow-hidden">
             <div className="h-80 bg-slate-100 dark:bg-slate-800">
-              {img ? (
-                <img src={img} alt={p.name} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full grid place-items-center text-7xl">🎁</div>
-              )}
+              <SafeImage src={img} alt={p.name} className="w-full h-full object-cover" />
             </div>
             {p.images?.length > 1 && (
               <div className="grid grid-cols-4 gap-2 p-3">
                 {p.images.slice(0, 4).map((im) => (
-                  <img
+                  <SafeImage
                     key={im.id}
-                    src={im.image}
-                    alt={im.alt_text}
+                    src={im.image_url || im.image}
+                    alt={im.alt_text || p.name}
                     className="h-20 w-full object-cover rounded-lg"
                   />
                 ))}
