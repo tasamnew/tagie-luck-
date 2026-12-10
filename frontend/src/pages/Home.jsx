@@ -71,6 +71,7 @@ function CampaignCard({ c }) {
 export default function Home() {
   const [campaigns, setCampaigns] = useState([]);
   const [winners, setWinners] = useState([]);
+  const featuredCampaigns = campaigns.filter((c) => c.status !== 'completed');
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -216,10 +217,10 @@ export default function Home() {
           <div className="text-slate-500">Loading campaigns...</div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {campaigns.slice(0, 6).map((c) => (
+            {featuredCampaigns.slice(0, 6).map((c) => (
               <CampaignCard key={c.id} c={c} />
             ))}
-            {campaigns.length === 0 && !error && (
+            {featuredCampaigns.length === 0 && !error && (
               <div className="card p-8 text-slate-500 col-span-full">
                 No campaigns yet. Create an active or published campaign linked to your
                 product in Django Admin, or run <code>python manage.py seed_demo</code> in
