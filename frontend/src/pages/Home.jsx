@@ -122,9 +122,6 @@ export default function Home() {
         />
         <div className="relative max-w-7xl mx-auto px-4 py-20 md:py-28 grid md:grid-cols-2 gap-10 items-center">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-indigo-100 text-sm mb-5 border border-white/10">
-              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" /> Transparent. Secure. Demo-ready.
-            </div>
             <h1 className="text-4xl md:text-6xl font-black text-white leading-tight">
               Win Premium Prizes with <span className="text-amber-300">TAGIE LUCK</span>
             </h1>
