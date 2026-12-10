@@ -162,7 +162,7 @@ export default function Home() {
           </div>
           <div>
             <div className="card p-6 bg-slate-900 border-slate-700 text-white shadow-lg">
-              <div className="text-sm text-indigo-100 mb-3">Live campaign preview</div>
+              <div className="text-sm text-amber-300 mb-3 font-semibold">Live campaign preview</div>
               <div className="space-y-4">
                 {featuredCampaigns.slice(0, 2).map((c) => (
                   <div key={c.id} className="bg-slate-800 border border-slate-700 rounded-xl p-4">
