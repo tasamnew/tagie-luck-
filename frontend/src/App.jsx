@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Link, NavLink, useNavigate } from 'react-router-dom';
-import Home from './pages/Home';
-import Campaigns from './pages/Campaigns';
-import CampaignDetail from './pages/CampaignDetail';
-import Winners from './pages/Winners';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import MyTickets from './pages/MyTickets';
-import Profile from './pages/Profile';
-import AdminDashboard from './pages/admin/AdminDashboard';
 import { useAuth } from './context/AuthContext';
+
+const Home = React.lazy(() => import('./pages/Home'));
+const Campaigns = React.lazy(() => import('./pages/Campaigns'));
+const CampaignDetail = React.lazy(() => import('./pages/CampaignDetail'));
+const Winners = React.lazy(() => import('./pages/Winners'));
+const Login = React.lazy(() => import('./pages/Login'));
+const Register = React.lazy(() => import('./pages/Register'));
+const MyTickets = React.lazy(() => import('./pages/MyTickets'));
+const Profile = React.lazy(() => import('./pages/Profile'));
+const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'));
 
 function Navbar() {
   const { user, logout } = useAuth();
@@ -101,22 +102,33 @@ function Footer() {
   );
 }
 
+function PageLoader() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center gap-3 text-slate-500" role="status">
+      <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600 dark:border-slate-700" />
+      <span className="text-sm">Loading...</span>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/campaigns" element={<Campaigns />} />
-          <Route path="/campaigns/:slug" element={<CampaignDetail />} />
-          <Route path="/winners" element={<Winners />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/my-tickets" element={<MyTickets />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-        </Routes>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/campaigns" element={<Campaigns />} />
+            <Route path="/campaigns/:slug" element={<CampaignDetail />} />
+            <Route path="/winners" element={<Winners />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/my-tickets" element={<MyTickets />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Routes>
+        </Suspense>
       </main>
       <Footer />
     </div>
