@@ -160,7 +160,7 @@ export default function Home() {
               </div>
             </div>
           </div>
-          <div className="hidden md:block">
+          <div>
             <div className="card p-6 bg-slate-900 border-slate-700 text-white shadow-lg">
               <div className="text-sm text-indigo-100 mb-3">Live campaign preview</div>
               <div className="space-y-4">
