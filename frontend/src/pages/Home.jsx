@@ -161,21 +161,21 @@ export default function Home() {
             </div>
           </div>
           <div className="hidden md:block">
-            <div className="card p-6 bg-white/10 border-white/10 text-white backdrop-blur">
-              <div className="text-sm text-indigo-200 mb-3">Live campaign preview</div>
+            <div className="card p-6 bg-slate-900 border-slate-700 text-white shadow-lg">
+              <div className="text-sm text-indigo-100 mb-3">Live campaign preview</div>
               <div className="space-y-4">
-                {campaigns.slice(0, 2).map((c) => (
-                  <div key={c.id} className="bg-white/10 rounded-xl p-4">
+                {featuredCampaigns.slice(0, 2).map((c) => (
+                  <div key={c.id} className="bg-slate-800 border border-slate-700 rounded-xl p-4">
                     <div className="flex justify-between gap-3">
                       <div>
-                        <div className="font-semibold">{c.title}</div>
-                        <div className="text-xs text-indigo-200">
+                        <div className="font-semibold text-white">{c.title}</div>
+                        <div className="text-xs text-slate-200">
                           {c.ticket_price} {c.currency} / ticket
                         </div>
                       </div>
                       <div className="text-amber-300 font-bold">{c.progress_percent || 0}%</div>
                     </div>
-                    <div className="mt-3 w-full bg-white/10 rounded-full h-2">
+                    <div className="mt-3 w-full bg-slate-700 rounded-full h-2">
                       <div
                         className="bg-amber-300 h-2 rounded-full"
                         style={{ width: `${Math.min(c.progress_percent || 0, 100)}%` }}
@@ -183,8 +183,8 @@ export default function Home() {
                     </div>
                   </div>
                 ))}
-                {campaigns.length === 0 && (
-                  <div className="text-indigo-200 text-sm">
+                {featuredCampaigns.length === 0 && (
+                  <div className="text-slate-200 text-sm">
                     Active campaigns will appear here once created in admin or seeded.
                   </div>
                 )}
