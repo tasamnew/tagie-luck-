@@ -93,7 +93,7 @@ function Footer() {
         <div>
           <div className="font-semibold mb-2">Support</div>
           <p className="text-slate-600 dark:text-slate-400">Need help? Contact support from your account.</p>
-          <p className="mt-3 text-slate-500">Demo mode: no real payments or prizes.</p>
+          <p className="mt-3 text-slate-500">Verified payments and transparent prize campaigns.</p>
         </div>
       </div>
       <div className="text-center text-xs text-slate-500 pb-8">© {new Date().getFullYear()} TAGIE LUCK. All rights reserved.</div>

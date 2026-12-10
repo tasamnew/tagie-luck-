@@ -198,7 +198,7 @@ export default function Home() {
           <div>
             <h2 className="text-3xl font-extrabold">Featured Campaigns</h2>
             <p className="text-slate-600 dark:text-slate-400 mt-1">
-              Join active prize campaigns. Demo mode uses simulated transactions.
+              Join verified prize campaigns and follow transparent draws.
             </p>
           </div>
           <Link to="/campaigns" className="btn-outline">
@@ -370,8 +370,8 @@ export default function Home() {
               'No. The draw record is immutable after creation and protected by audit logs.',
             ],
             [
-              'What happens in demo mode?',
-              'Demo mode uses simulated transactions and fictional/demo campaigns clearly labeled as DEMO. No real prizes or real-money processing.',
+              'Are transactions secure?',
+              'Payments follow each campaign’s verified terms. Campaigns marked DEMO are clearly identified; real campaigns use approved payment methods.',
             ],
           ].map(([q, a]) => (
             <details key={q} className="card p-5 group">
