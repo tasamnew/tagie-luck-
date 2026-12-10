@@ -8,7 +8,7 @@ from .serializers import CampaignSerializer, CampaignWriteSerializer
 
 
 class CampaignViewSet(viewsets.ModelViewSet):
-    queryset = Campaign.objects.select_related('product', 'product__category', 'authorization', 'draw_record').prefetch_related('rules').all()
+    queryset = Campaign.objects.select_related('product', 'product__category', 'authorization', 'draw_record').prefetch_related('rules', 'product__images', 'draw_record__winner').all()
     permission_classes = [IsAdminOrReadOnly]
     filter_backends = [filters.SearchFilter, DjangoFilterBackend, filters.OrderingFilter]
     search_fields = ['title', 'description', 'product__name', 'product__brand']
