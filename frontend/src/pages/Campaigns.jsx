@@ -6,7 +6,6 @@ import { formatDate, unwrapList } from '../utils/campaigns';
 export default function Campaigns() {
   const [campaigns, setCampaigns] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -20,27 +19,10 @@ export default function Campaigns() {
       .get('/products/categories/')
       .then((r) => {
         if (cancelled) return;
-        const list = unwrapList(r.data);
         setCategories(list);
-
-        // If the URL contains a category slug that doesn't exist (e.g. a stale
-        // bookmark or a fallback link from the home page), clear it so real
-        // campaigns are not hidden behind an invalid filter.
-        const selected = new URLSearchParams(window.location.search).get('category');
-        if (selected && !list.some((c) => c.slug === selected)) {
-          setParams((prev) => {
-            const next = new URLSearchParams(prev);
-            next.delete('category');
-            return next;
-          }, { replace: true });
-        }
-        setCategoriesLoaded(true);
       })
       .catch(() => {
-        if (!cancelled) {
-          // Don't block campaign loading if categories fail; just skip validation.
-          setCategoriesLoaded(true);
-        }
+        // Campaign loading can continue if categories fail to load.
       });
 
     return () => {
@@ -49,24 +31,13 @@ export default function Campaigns() {
   }, []);
 
   useEffect(() => {
-    // When a category filter is present, wait until categories are loaded so we
-    // can ignore invalid/stale slugs instead of showing a false empty state.
-    if (category && !categoriesLoaded) {
-      return;
-    }
-
-    const effectiveCategory =
-      category && categoriesLoaded && !categories.some((c) => c.slug === category)
-        ? ''
-        : category;
-
     let cancelled = false;
     setLoading(true);
     setError(null);
 
     const p = new URLSearchParams();
     if (q.trim()) p.set('search', q.trim());
-    if (effectiveCategory) p.set('product__category__slug', effectiveCategory);
+    if (category) p.set('product__category__slug', category);
 
     const queryString = p.toString();
     const url = queryString ? `/campaigns/?${queryString}` : '/campaigns/';
@@ -96,7 +67,7 @@ export default function Campaigns() {
     return () => {
       cancelled = true;
     };
-  }, [q, category, categoriesLoaded, categories]);
+  }, [q, category]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
@@ -219,7 +190,9 @@ export default function Campaigns() {
             <div className="card p-8 text-slate-500 col-span-full">
               {q.trim() || category ? (
                 <>
-                  No campaigns match your search or category filter.{' '}
+                  {category && !q.trim()
+                    ? 'No campaigns available in this category yet.'
+                    : 'No campaigns match your search or category filter.'}{' '}
                   <button
                     type="button"
                     className="text-brand-600 font-medium"

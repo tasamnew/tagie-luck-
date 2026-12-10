@@ -3,6 +3,14 @@ import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { formatDate, unwrapList } from '../utils/campaigns';
 
+const CATEGORY_CARDS = [
+  { name: 'Smartphones', slug: 'smartphones', emoji: '📱', aliases: ['smartphone'] },
+  { name: 'Laptops', slug: 'laptops', emoji: '💻', aliases: ['laptops-computers', 'computers'] },
+  { name: 'TVs & Electronics', slug: 'tvs-electronics', emoji: '📺', aliases: ['tv-electronics'] },
+  { name: 'Gaming', slug: 'gaming', emoji: '🎮', aliases: ['gaming-consoles'] },
+  { name: 'Fashion', slug: 'fashion', emoji: '👟', aliases: ['clothes-fashion'] },
+];
+
 function CampaignCard({ c }) {
   const img = c.product_detail?.images?.[0]?.image;
   return (
@@ -224,35 +232,33 @@ export default function Home() {
 
       <section className="bg-white dark:bg-slate-900/40 border-y border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 py-14">
-          <h2 className="text-3xl font-extrabold mb-2">Browse Categories</h2>
-          <p className="text-slate-600 dark:text-slate-400 mb-6">
-            From electronics to fashion — prizes for every interest.
-          </p>
+          <div className="mb-6">
+            <h2 className="text-3xl font-extrabold">Browse Categories</h2>
+            <p className="text-slate-600 dark:text-slate-400 mt-1">
+              From electronics to fashion — prizes for every interest.
+            </p>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {(() => {
-              const realCategories = categories.length > 0;
-              const display = realCategories
-                ? categories
-                : [
-                    { name: 'Smartphones', slug: 'smartphones-tablets' },
-                    { name: 'Laptops', slug: 'laptops-computers' },
-                    { name: 'TVs & Electronics', slug: 'tvs-electronics' },
-                    { name: 'Gaming', slug: 'gaming-consoles' },
-                    { name: 'Fashion', slug: 'clothes-fashion' },
-                  ];
-              return display.slice(0, 10).map((cat, i) => (
+            {CATEGORY_CARDS.map((category) => {
+              const match = categories.find((c) =>
+                c.slug === category.slug ||
+                category.aliases.includes(c.slug) ||
+                c.name?.toLowerCase().includes(category.name.toLowerCase().split(' ')[0])
+              );
+              const slug = match?.slug || category.slug;
+              return (
                 <Link
-                  key={cat.slug || i}
-                  to={realCategories ? `/campaigns?category=${cat.slug || ''}` : '/campaigns'}
-                  className="card p-4 hover:shadow-md transition text-center"
+                  key={category.name}
+                  to={`/campaigns?category=${encodeURIComponent(slug)}`}
+                  className="group card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-center shadow-sm hover:shadow-lg hover:-translate-y-1 transition duration-300"
                 >
-                  <div className="text-3xl mb-2">
-                    {['📱', '💻', '📺', '🎮', '👟', '⌚', '🚲', '🏠', '👕', '🎁'][i % 10]}
+                  <div className="text-3xl mb-3" aria-hidden="true">{category.emoji}</div>
+                  <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                    {category.name}
                   </div>
-                  <div className="font-semibold text-sm">{cat.name}</div>
                 </Link>
-              ));
-            })()}
+              );
+            })}
           </div>
         </div>
       </section>
