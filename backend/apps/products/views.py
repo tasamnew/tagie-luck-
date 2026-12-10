@@ -37,13 +37,14 @@ class ProductViewSet(viewsets.ModelViewSet):
             instance.delete()
         except ProtectedError:
             # Campaigns, tickets, payments, and draw history may reference this
-            # product. Remove it from dashboards/site without destroying them.
+            # product. Archive it without destroying that history.
             instance.is_active = False
-            instance.save(update_fields=['is_active', 'updated_at'])
+            instance.is_deleted = True
+            instance.save(update_fields=['is_active', 'is_deleted', 'updated_at'])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().filter(is_deleted=False)
         # public sees active only unless staff
         if not (self.request.user.is_authenticated and self.request.user.is_staff):
             qs = qs.filter(is_active=True, category__is_active=True)

@@ -34,6 +34,7 @@ class Product(TimeStampedModel):
     currency = models.CharField(max_length=10, default='ETB')
     is_active = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
+    is_deleted = models.BooleanField(default=False)
     # flexible specifications (key/value pairs stored as JSON)
     specifications = models.JSONField(default=dict, blank=True)
 
