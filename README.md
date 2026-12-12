@@ -47,7 +47,7 @@ TAGIE LUCK is a multi-product prize campaign platform built with **React + Tailw
 ```text
 .
 ├── backend/
-│   ├── config/                  # Django settings/urls/asgi/wsgi
+│   ├── config/                  # Django settings/urls/asgi/wsgi + media storage
 │   ├── apps/
 │   │   ├── accounts/            # User, profile, roles, auth
 │   │   ├── products/            # Categories/products/images
@@ -127,6 +127,104 @@ See `backend/.env.example`. Key settings:
 - `PAYMENT_SANDBOX=True` enables sandbox verification path.
 - `REQUIRE_LEGAL_AUTH_FOR_PAID_CAMPAIGNS=True` blocks enabling real paid campaigns without verified authorization.
 - Telebirr/CBE Birr credentials are placeholders; keep disabled until approved.
+
+## Media storage (Supabase + Render disk)
+
+Uploaded images are **not** stored in the database. Django saves them through
+`django-storages`, and the previous setup wrote them to `backend/media/` on
+Render's **ephemeral** filesystem. Every deploy/restart deleted those files,
+while the database kept the old rows, so the API returned image URLs that
+answered `404` and the frontend fell back to `/images/image-unavailable.svg`.
+
+This project now supports two backends and can use them together:
+
+| Backend | Purpose |
+| --- | --- |
+| **Supabase Storage** (free tier) | Primary, durable object storage. Survives Render redeploys. |
+| **Render persistent disk** | Local mirror/backup (`MEDIA_ROOT`, e.g. `/var/data/media`). |
+
+`MEDIA_STORAGE_BACKEND` selects the mode:
+
+| Value | Behaviour |
+| --- | --- |
+| `auto` (default) | Supabase when configured, otherwise local disk. |
+| `supabase` | Supabase only. |
+| `dual` | Supabase primary **and** Render disk mirror (both are written). |
+| `local` | Local disk only (dev). |
+
+Public URLs are built from `SUPABASE_PUBLIC_DOMAIN`, so files are served
+directly from Supabase (no query-string signing) and are not proxied through
+Render.
+
+### 1) Supabase setup
+
+1. Create a Supabase project (free tier is enough).
+2. Go to **Storage → New bucket**, create a bucket named `media`, and mark it
+   **Public** (the frontend loads images directly from it).
+3. Go to **Project Settings → Storage → S3 connection** and copy:
+   - S3 endpoint (for example `https://<ref>.supabase.co/storage/v1/s3`)
+   - Region (for example `eu-west-2`)
+   - Access key ID and secret access key
+4. Set these environment variables (Render dashboard or `backend/.env`):
+
+```env
+MEDIA_STORAGE_BACKEND=supabase
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_S3_BUCKET=media
+SUPABASE_S3_REGION=eu-west-2
+SUPABASE_S3_ACCESS_KEY=...
+SUPABASE_S3_SECRET_KEY=...
+```
+
+Optional overrides: `SUPABASE_S3_ENDPOINT`, `SUPABASE_PUBLIC_DOMAIN`,
+`SUPABASE_STORAGE_PREFIX`.
+
+### 2) Render setup (free tier friendly)
+
+`backend/render.yaml` defaults to `MEDIA_STORAGE_BACKEND=supabase`, which needs
+**no Render persistent disk** and works on the free web-service tier. Uploads
+go straight to Supabase, so they survive redeploys.
+
+If you later want a local mirror/backup on Render, switch to `dual` **and** add
+a Render persistent disk (this requires a paid instance type):
+
+```yaml
+disk:
+  name: tagie-media
+  mountPath: /var/data
+  sizeGB: 5
+
+envVars:
+  - key: MEDIA_STORAGE_BACKEND
+    value: dual
+  - key: MEDIA_ROOT
+    value: /var/data/media
+```
+
+On the free tier, do not set `MEDIA_ROOT=/var/data/media` — that path is not
+writable without a disk, and Supabase alone is sufficient.
+
+### 3) Verify and repair
+
+```powershell
+cd backend
+python manage.py check_media_storage   # write/read/public-fetch/delete probe
+python manage.py audit_media           # list DB image rows whose files are missing
+python manage.py sync_media --dry-run  # preview local -> Supabase backfill
+python manage.py sync_media            # upload local mirror files missing in Supabase
+```
+
+`check_media_storage` fails with a clear message if the bucket is private or the
+public domain is wrong. `audit_media` is the quickest way to find the images
+that must be **re-uploaded** (the files deleted by earlier Render redeploys
+cannot be recovered from the database alone). Re-upload them through Django
+Admin or the admin dashboard.
+
+> **Free-tier caveats:** Supabase pauses projects after roughly a week of
+> inactivity (resume it from the dashboard; images stay unavailable until then,
+> even with correct URLs). The free plan includes 1 GB of storage and 5 GB of
+> egress per month. Render's free web instance sleeps when idle, but images keep
+> working because the browser loads them directly from Supabase.
 
 ## PostgreSQL setup (optional)
 

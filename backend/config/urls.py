@@ -27,8 +27,9 @@ urlpatterns = [
     path('api/admin/reports/', include('apps.auditlog.urls')),
 ]
 
-# Serve uploaded media in production as well as development. For persistent
-# production images, configure cloud/object storage or a persistent disk.
+# Serve local media (Render disk / development). When Supabase storage is
+# active, image URLs point directly at Supabase and this route only serves the
+# local mirror (or legacy files already on disk).
 urlpatterns += [
     re_path(
         r'^media/(?P<path>.*)$',

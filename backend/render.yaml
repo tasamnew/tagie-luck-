@@ -4,3 +4,21 @@ services:
     runtime: python
     buildCommand: chmod +x build.sh && ./build.sh
     startCommand: gunicorn config.wsgi:application
+    # Free-tier friendly: uploads live in Supabase Storage only, so no paid
+    # Render persistent disk is required. Switch MEDIA_STORAGE_BACKEND to
+    # `dual` and add a disk block if you later want a local mirror/backup.
+    envVars:
+      - key: MEDIA_STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_S3_BUCKET
+        value: media
+      - key: SUPABASE_S3_REGION
+        value: eu-west-2
+      # Set these in the Render dashboard (or `sync: false` prompts for them
+      # when the Blueprint is created). Never commit the real values.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_S3_ACCESS_KEY
+        sync: false
+      - key: SUPABASE_S3_SECRET_KEY
+        sync: false

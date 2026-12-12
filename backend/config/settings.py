@@ -2,8 +2,10 @@
 from pathlib import Path
 import os
 from datetime import timedelta
+from urllib.parse import urlparse
 from dotenv import load_dotenv
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Base directory
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -154,14 +156,168 @@ TIME_ZONE = 'Africa/Addis_Ababa'
 USE_I18N = True
 USE_TZ = True
 
+# ---------------------------------------------------------------------------
+# Static files
+# ---------------------------------------------------------------------------
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATIC_ROOT.mkdir(exist_ok=True)
 
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# ---------------------------------------------------------------------------
+# Media files (user uploads)
+#
+# Supported backends:
+#   * Supabase Storage - S3-compatible object storage on Supabase's free tier.
+#     Uploads live outside Render, so they survive redeploys/restarts.
+#   * Local disk - the Render persistent disk mounted at MEDIA_ROOT.
+#
+# MEDIA_STORAGE_BACKEND controls which backend is used:
+#   auto     -> Supabase when configured, otherwise local disk (default)
+#   supabase -> Supabase only
+#   dual     -> Supabase primary + Render disk mirror (both are used)
+#   local    -> local disk only
+# ---------------------------------------------------------------------------
+MEDIA_STORAGE_BACKEND = os.getenv(
+    'MEDIA_STORAGE_BACKEND', 'auto'
+).strip().lower()
 
+if MEDIA_STORAGE_BACKEND not in {'auto', 'supabase', 'dual', 'local'}:
+    raise ImproperlyConfigured(
+        'MEDIA_STORAGE_BACKEND must be one of: auto, supabase, dual, local.'
+    )
+
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT') or (BASE_DIR / 'media'))
+MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+
+SUPABASE_URL = os.getenv('SUPABASE_URL', '').strip().rstrip('/')
+SUPABASE_S3_BUCKET = os.getenv('SUPABASE_S3_BUCKET', 'media').strip()
+SUPABASE_S3_REGION = os.getenv('SUPABASE_S3_REGION', 'eu-west-2').strip()
+SUPABASE_S3_ACCESS_KEY = os.getenv('SUPABASE_S3_ACCESS_KEY', '').strip()
+SUPABASE_S3_SECRET_KEY = os.getenv('SUPABASE_S3_SECRET_KEY', '').strip()
+SUPABASE_S3_ENDPOINT = os.getenv(
+    'SUPABASE_S3_ENDPOINT', ''
+).strip().rstrip('/')
+if not SUPABASE_S3_ENDPOINT and SUPABASE_URL:
+    SUPABASE_S3_ENDPOINT = f'{SUPABASE_URL}/storage/v1/s3'
+SUPABASE_STORAGE_PREFIX = os.getenv(
+    'SUPABASE_STORAGE_PREFIX', ''
+).strip().strip('/')
+
+_supabase_configured = all(
+    [
+        SUPABASE_S3_ENDPOINT,
+        SUPABASE_S3_BUCKET,
+        SUPABASE_S3_ACCESS_KEY,
+        SUPABASE_S3_SECRET_KEY,
+    ]
+)
+
+if MEDIA_STORAGE_BACKEND == 'auto':
+    MEDIA_STORAGE_BACKEND = 'supabase' if _supabase_configured else 'local'
+
+if MEDIA_STORAGE_BACKEND in {'supabase', 'dual'} and not _supabase_configured:
+    raise ImproperlyConfigured(
+        'Supabase media storage is enabled but not configured. Set '
+        'SUPABASE_URL, SUPABASE_S3_BUCKET, SUPABASE_S3_ACCESS_KEY and '
+        'SUPABASE_S3_SECRET_KEY (or set MEDIA_STORAGE_BACKEND=local).'
+    )
+
+
+def _media_boto_config():
+    """botocore config tuned for the Supabase S3 gateway."""
+    from botocore.config import Config as BotoConfig
+
+    options = {
+        'signature_version': 's3v4',
+        's3': {'addressing_style': 'path'},
+    }
+    try:
+        # Newer botocore adds flexible checksums that Supabase's S3 gateway
+        # does not understand; only send them when the API requires it.
+        return BotoConfig(
+            request_checksum_calculation='when_required',
+            response_checksum_validation='when_required',
+            **options,
+        )
+    except TypeError:  # pragma: no cover - very old botocore
+        return BotoConfig(**options)
+
+
+# Public URL domain used by django-storages when building image URLs
+# (e.g. "project.supabase.co/storage/v1/object/public/media").
+# django-storages already prefixes object names with ``location``, so the
+# storage's custom_domain must NOT include SUPABASE_STORAGE_PREFIX - otherwise
+# URLs end up with the prefix twice.
+_supabase_public_base = ''
+_supabase_public_domain = ''
+if _supabase_configured:
+    _public_domain = os.getenv('SUPABASE_PUBLIC_DOMAIN', '').strip()
+    if _public_domain:
+        _public_domain = _public_domain.split('://', 1)[-1].strip('/')
+    else:
+        _public_domain = (
+            f'{urlparse(SUPABASE_S3_ENDPOINT).netloc}'
+            f'/storage/v1/object/public/{SUPABASE_S3_BUCKET}'
+        )
+    _supabase_public_base = _public_domain
+    if SUPABASE_STORAGE_PREFIX:
+        _public_domain = f'{_supabase_public_base}/{SUPABASE_STORAGE_PREFIX}'
+    _supabase_public_domain = _public_domain
+
+_local_media_storage = {
+    'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    'OPTIONS': {
+        'location': str(MEDIA_ROOT),
+        'base_url': MEDIA_URL,
+    },
+}
+
+_supabase_media_storage = {
+    'BACKEND': 'config.storage.SupabaseMediaStorage',
+    'OPTIONS': {
+        'bucket_name': SUPABASE_S3_BUCKET,
+        'access_key': SUPABASE_S3_ACCESS_KEY or None,
+        'secret_key': SUPABASE_S3_SECRET_KEY or None,
+        'endpoint_url': SUPABASE_S3_ENDPOINT,
+        'region_name': SUPABASE_S3_REGION or None,
+        'custom_domain': _supabase_public_base or None,
+        'location': SUPABASE_STORAGE_PREFIX,
+        'querystring_auth': False,  # bucket is public -> plain public URLs
+        'file_overwrite': False,
+        'default_acl': None,  # Supabase rejects ACL headers
+        'addressing_style': 'path',
+        'signature_version': 's3v4',
+        'client_config': _media_boto_config(),
+        'object_parameters': {
+            'CacheControl': 'public, max-age=31536000, immutable',
+        },
+    },
+}
+
+STORAGES = {
+    'default': _local_media_storage,
+    'staticfiles': {
+        'BACKEND': (
+            'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
+    },
+    'localdisk': _local_media_storage,
+}
+
+if MEDIA_STORAGE_BACKEND in {'supabase', 'dual'}:
+    STORAGES['supabase'] = _supabase_media_storage
+    if MEDIA_STORAGE_BACKEND == 'supabase':
+        STORAGES['default'] = _supabase_media_storage
+    else:
+        STORAGES['default'] = {
+            'BACKEND': 'config.storage.DualMediaStorage',
+            'OPTIONS': {
+                'primary_alias': 'supabase',
+                'secondary_alias': 'localdisk',
+            },
+        }
+    MEDIA_URL = f'https://{_supabase_public_domain}/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
