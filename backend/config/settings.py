@@ -40,14 +40,20 @@ ALLOWED_HOSTS = list(dict.fromkeys(_ALLOWED_HOSTS))
 
 DATABASE_URL = os.getenv('DATABASE_URL')
 
+# Reuse database connections between requests. Opening a fresh TLS connection
+# to Supabase on every request is slow (several round trips) and was the main
+# reason API responses took seconds.
+DB_CONN_MAX_AGE = int(os.getenv('DB_CONN_MAX_AGE', '600'))
+
 if DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.config(
             default=DATABASE_URL,
-            conn_max_age=0,
+            conn_max_age=DB_CONN_MAX_AGE,
             ssl_require=True,
         )
     }
+    DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
 elif os.getenv('DB_ENGINE', 'sqlite').lower() == 'postgres':
     DATABASES = {
@@ -58,7 +64,8 @@ elif os.getenv('DB_ENGINE', 'sqlite').lower() == 'postgres':
             'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
             'HOST': os.getenv('DB_HOST', 'localhost'),
             'PORT': os.getenv('DB_PORT', '5432'),
-            'CONN_MAX_AGE': 0,
+            'CONN_MAX_AGE': DB_CONN_MAX_AGE,
+            'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {
                 'sslmode': 'require',
             },
@@ -321,6 +328,18 @@ if MEDIA_STORAGE_BACKEND in {'supabase', 'dual'}:
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
+
+# Short-lived in-process cache for public read-only endpoints (campaign list,
+# categories, winners). This keeps repeat visits fast without needing an extra
+# paid service. Each gunicorn worker keeps its own copy.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'tagie-luck-locmem',
+        'TIMEOUT': int(os.getenv('PUBLIC_CACHE_TIMEOUT', '60')),
+        'OPTIONS': {'MAX_ENTRIES': 2000},
+    }
+}
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (

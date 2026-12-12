@@ -3,7 +3,10 @@ services:
     name: tagie-luck-backend
     runtime: python
     buildCommand: chmod +x build.sh && ./build.sh
-    startCommand: gunicorn config.wsgi:application
+    # Threaded workers keep a small free-tier instance responsive while a slow
+    # upstream (Supabase in another region) is being waited on. Keep total
+    # concurrency modest: free tier has ~512MB RAM.
+    startCommand: gunicorn config.wsgi:application --worker-class gthread --workers 2 --threads 4 --timeout 120
     # Free-tier friendly: uploads live in Supabase Storage only, so no paid
     # Render persistent disk is required. Switch MEDIA_STORAGE_BACKEND to
     # `dual` and add a disk block if you later want a local mirror/backup.

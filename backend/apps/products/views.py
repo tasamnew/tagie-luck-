@@ -1,13 +1,16 @@
 ﻿from rest_framework import viewsets, permissions, filters, parsers, status
 from rest_framework.response import Response
+from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django_filters.rest_framework import DjangoFilterBackend
 from common.permissions import IsAdminOrReadOnly
+from common.caching import AnonymousListCacheMixin
 from .models import Category, Product, ProductImage
 from .serializers import CategorySerializer, ProductSerializer, ProductWriteSerializer, ProductImageSerializer
 
 
-class CategoryViewSet(viewsets.ModelViewSet):
+class CategoryViewSet(AnonymousListCacheMixin, viewsets.ModelViewSet):
+    cache_prefix = 'categories'
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
     permission_classes = [IsAdminOrReadOnly]
@@ -15,6 +18,13 @@ class CategoryViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     search_fields = ['name', 'description']
     filterset_fields = ['is_active']
+
+    def get_queryset(self):
+        # Count products in the database instead of issuing one COUNT query per
+        # category when the serializer runs.
+        return Category.objects.annotate(
+            products_count=Count('products', filter=Q(products__is_deleted=False))
+        )
 
 
 class ProductViewSet(viewsets.ModelViewSet):

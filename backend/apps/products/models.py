@@ -46,8 +46,13 @@ class Product(TimeStampedModel):
 
     @property
     def main_image(self):
-        img = self.images.filter(is_primary=True).first() or self.images.first()
-        return img.image.url if img and img.image else None
+        # Use the prefetched image list when available instead of issuing two
+        # queries (.filter(...).first() then .first()).
+        images = list(self.images.all())
+        if not images:
+            return None
+        primary = next((img for img in images if img.is_primary), images[0])
+        return primary.image.url if primary.image else None
 
 
 class ProductImage(TimeStampedModel):

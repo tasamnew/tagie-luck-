@@ -29,3 +29,6 @@ build/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Firebase CLI cache
+frontend/.firebase/

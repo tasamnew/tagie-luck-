@@ -37,10 +37,8 @@ class PublicWinnerSerializer(serializers.ModelSerializer):
         ]
 
     def get_product_image(self, obj):
-        product = obj.campaign.product
-        # return relative path; frontend can prefix
-        img = product.images.filter(is_primary=True).first() or product.images.first()
-        return img.image.url if img and img.image else None
+        # Prefetched by the view; uses Product.main_image to avoid extra queries.
+        return obj.campaign.product.main_image
 
 
 class AdminWinnerSerializer(serializers.ModelSerializer):

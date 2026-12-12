@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import generics
 
+from common.caching import AnonymousListCacheMixin
 from apps.campaigns.models import Campaign
 from .models import DrawRecord, Winner
 from .serializers import DrawRecordSerializer, PublicWinnerSerializer, AdminWinnerSerializer
@@ -70,12 +71,18 @@ class AdminDrawDetailView(generics.RetrieveAPIView):
     queryset = DrawRecord.objects.select_related('campaign', 'winner_user')
 
 
-class PublicWinnersView(generics.ListAPIView):
+class PublicWinnersView(AnonymousListCacheMixin, generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = PublicWinnerSerializer
+    cache_prefix = 'winners'
+    cache_timeout = 60
 
     def get_queryset(self):
-        return Winner.objects.select_related('campaign', 'campaign__product', 'draw_record').filter(
+        return Winner.objects.select_related(
+            'campaign', 'campaign__product', 'draw_record'
+        ).prefetch_related(
+            'campaign__product__images'
+        ).filter(
             draw_record__status=DrawRecord.STATUS_PUBLISHED,
             campaign__allow_public_winner_name=True,
         ).order_by('-draw_record__selected_at')

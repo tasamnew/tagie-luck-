@@ -2,13 +2,17 @@ from django.utils import timezone
 from rest_framework import viewsets, permissions, decorators, response, status, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from common.permissions import IsAdminOrReadOnly
+from common.caching import AnonymousListCacheMixin
 from apps.auditlog.utils import log_action
 from .models import Campaign, CampaignStatusHistory
 from .serializers import CampaignSerializer, CampaignWriteSerializer
 
 
-class CampaignViewSet(viewsets.ModelViewSet):
-    queryset = Campaign.objects.select_related('product', 'product__category', 'authorization', 'draw_record').prefetch_related('rules', 'product__images', 'draw_record__winner').all()
+class CampaignViewSet(AnonymousListCacheMixin, viewsets.ModelViewSet):
+    cache_prefix = 'campaigns'
+    queryset = Campaign.objects.select_related(
+        'product', 'product__category', 'authorization', 'draw_record', 'draw_record__winner'
+    ).prefetch_related('rules', 'product__images').all()
     permission_classes = [IsAdminOrReadOnly]
     filter_backends = [filters.SearchFilter, DjangoFilterBackend, filters.OrderingFilter]
     search_fields = ['title', 'description', 'product__name', 'product__brand']

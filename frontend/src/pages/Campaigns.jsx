@@ -20,7 +20,7 @@ export default function Campaigns() {
       .get('/products/categories/')
       .then((r) => {
         if (cancelled) return;
-        setCategories(list);
+        setCategories(unwrapList(r.data));
       })
       .catch(() => {
         // Campaign loading can continue if categories fail to load.

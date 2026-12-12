@@ -3,11 +3,19 @@ from .models import Category, Product, ProductImage
 
 
 class CategorySerializer(serializers.ModelSerializer):
-    products_count = serializers.IntegerField(source='products.count', read_only=True)
+    products_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Category
         fields = ['id', 'name', 'slug', 'description', 'icon', 'image', 'is_active', 'products_count']
+
+    def get_products_count(self, obj):
+        # `CategoryViewSet` annotates this; fall back to a query if a category
+        # is serialized from somewhere else (e.g. right after create/update).
+        annotated = getattr(obj, 'products_count', None)
+        if annotated is not None:
+            return annotated
+        return obj.products.filter(is_deleted=False).count()
 
 
 class ProductImageSerializer(serializers.ModelSerializer):

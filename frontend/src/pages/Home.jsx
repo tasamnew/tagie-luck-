@@ -77,40 +77,43 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
 
-    async function load() {
-      setLoading(true);
-      setError(null);
+    // Start all three requests together, but only block the campaign grid on
+    // the campaign request. Winners and categories fill in when they arrive.
+    setLoading(true);
+    setError(null);
 
-      const [cRes, wRes, catRes] = await Promise.allSettled([
-        api.get('/campaigns/?ordering=-created_at'),
-        api.get('/draws/public/winners/'),
-        api.get('/products/categories/'),
-      ]);
-
-      if (cancelled) return;
-
-      if (cRes.status === 'fulfilled') {
-        setCampaigns(unwrapList(cRes.value.data));
-      } else {
+    api
+      .get('/campaigns/?ordering=-created_at')
+      .then((r) => {
+        if (cancelled) return;
+        setCampaigns(unwrapList(r.data));
+      })
+      .catch((err) => {
+        if (cancelled) return;
         setCampaigns([]);
         setError(
-          cRes.reason?.response?.data?.detail ||
+          err.response?.data?.detail ||
             'Could not load campaigns. Make sure the Django backend is running.'
         );
-      }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-      if (wRes.status === 'fulfilled') {
-        setWinners(unwrapList(wRes.value.data));
-      }
+    api
+      .get('/draws/public/winners/')
+      .then((r) => {
+        if (!cancelled) setWinners(unwrapList(r.data));
+      })
+      .catch(() => {});
 
-      if (catRes.status === 'fulfilled') {
-        setCategories(unwrapList(catRes.value.data));
-      }
+    api
+      .get('/products/categories/')
+      .then((r) => {
+        if (!cancelled) setCategories(unwrapList(r.data));
+      })
+      .catch(() => {});
 
-      setLoading(false);
-    }
-
-    load();
     return () => {
       cancelled = true;
     };
