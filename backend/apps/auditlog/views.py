@@ -28,60 +28,93 @@ class DashboardStatsView(APIView):
 
     def get(self, request):
         now = timezone.now()
-        today = now.date()
         last_7 = now - timezone.timedelta(days=7)
         last_30 = now - timezone.timedelta(days=30)
 
-        total_users = User.objects.count()
-        active_users = User.objects.filter(is_active=True).count()
-        new_users_30d = User.objects.filter(date_joined__gte=last_30).count()
+        # Aggregate each table in a single query. Previously this endpoint ran
+        # ~30 separate COUNT/SUM queries, which is slow when the database is
+        # remote (Supabase). Conditional aggregation keeps it to one query per
+        # model.
+        user_stats = User.objects.aggregate(
+            total=Count('id'),
+            active=Count('id', filter=Q(is_active=True)),
+            new_30d=Count('id', filter=Q(date_joined__gte=last_30)),
+        )
 
-        campaigns = Campaign.objects.all()
-        tickets = Ticket.objects.all()
-        payments = Payment.objects.all()
+        campaign_stats = Campaign.objects.aggregate(
+            total=Count('id'),
+            active=Count('id', filter=Q(status__in=[
+                Campaign.STATUS_PUBLISHED, Campaign.STATUS_ACTIVE,
+            ])),
+            upcoming=Count('id', filter=Q(
+                status=Campaign.STATUS_PUBLISHED, starts_at__gt=now,
+            )),
+            completed=Count('id', filter=Q(status=Campaign.STATUS_COMPLETED)),
+            draft=Count('id', filter=Q(status=Campaign.STATUS_DRAFT)),
+        )
+
+        ticket_stats = Ticket.objects.aggregate(
+            total=Count('id'),
+            confirmed=Count('id', filter=Q(status=Ticket.STATUS_CONFIRMED)),
+            reserved=Count('id', filter=Q(status=Ticket.STATUS_RESERVED)),
+            cancelled=Count('id', filter=Q(status=Ticket.STATUS_CANCELLED)),
+            last_7d=Count('id', filter=Q(created_at__gte=last_7)),
+        )
+
+        verified_statuses = [Payment.STATUS_VERIFIED, Payment.STATUS_APPROVED]
+        payment_stats = Payment.objects.aggregate(
+            total=Count('id'),
+            verified=Count('id', filter=Q(status__in=verified_statuses)),
+            approved=Count('id', filter=Q(status=Payment.STATUS_APPROVED)),
+            rejected=Count('id', filter=Q(status=Payment.STATUS_REJECTED)),
+            pending=Count('id', filter=Q(status__in=[
+                Payment.STATUS_INITIATED, Payment.STATUS_PENDING,
+            ])),
+            failed=Count('id', filter=Q(status=Payment.STATUS_FAILED)),
+            refunded=Count('id', filter=Q(status=Payment.STATUS_REFUNDED)),
+            total_revenue=Sum('amount', filter=Q(status__in=verified_statuses)),
+            revenue_30d=Sum('amount', filter=Q(
+                status__in=verified_statuses, verified_at__gte=last_30,
+            )),
+            last_7d=Count('id', filter=Q(created_at__gte=last_7)),
+        )
+
+        product_stats = Product.objects.aggregate(
+            total=Count('id'),
+            active=Count('id', filter=Q(is_active=True)),
+        )
+
+        winner_stats = Winner.objects.aggregate(
+            total=Count('id'),
+            pending_claims=Count('id', filter=Q(claim_status='pending')),
+        )
 
         stats = {
-            'users': {
-                'total': total_users,
-                'active': active_users,
-                'new_30d': new_users_30d,
-            },
-            'campaigns': {
-                'total': campaigns.count(),
-                'active': campaigns.filter(status__in=[Campaign.STATUS_PUBLISHED, Campaign.STATUS_ACTIVE]).count(),
-                'upcoming': campaigns.filter(status__in=[Campaign.STATUS_PUBLISHED], starts_at__gt=now).count(),
-                'completed': campaigns.filter(status=Campaign.STATUS_COMPLETED).count(),
-                'draft': campaigns.filter(status=Campaign.STATUS_DRAFT).count(),
-            },
+            'users': user_stats,
+            'campaigns': campaign_stats,
             'tickets': {
-                'total': tickets.count(),
-                'confirmed': tickets.filter(status=Ticket.STATUS_CONFIRMED).count(),
-                'reserved': tickets.filter(status=Ticket.STATUS_RESERVED).count(),
-                'cancelled': tickets.filter(status=Ticket.STATUS_CANCELLED).count(),
+                'total': ticket_stats['total'],
+                'confirmed': ticket_stats['confirmed'],
+                'reserved': ticket_stats['reserved'],
+                'cancelled': ticket_stats['cancelled'],
             },
             'payments': {
-                'total': payments.count(),
-                'verified': payments.filter(status__in=[Payment.STATUS_VERIFIED, Payment.STATUS_APPROVED]).count(),
-                'approved': payments.filter(status=Payment.STATUS_APPROVED).count(),
-                'rejected': payments.filter(status=Payment.STATUS_REJECTED).count(),
-                'pending': payments.filter(status__in=[Payment.STATUS_INITIATED, Payment.STATUS_PENDING]).count(),
-                'failed': payments.filter(status=Payment.STATUS_FAILED).count(),
-                'refunded': payments.filter(status=Payment.STATUS_REFUNDED).count(),
-                'total_revenue': payments.filter(status__in=[Payment.STATUS_VERIFIED, Payment.STATUS_APPROVED]).aggregate(s=Sum('amount'))['s'] or 0,
-                'revenue_30d': payments.filter(status__in=[Payment.STATUS_VERIFIED, Payment.STATUS_APPROVED], verified_at__gte=last_30).aggregate(s=Sum('amount'))['s'] or 0,
+                'total': payment_stats['total'],
+                'verified': payment_stats['verified'],
+                'approved': payment_stats['approved'],
+                'rejected': payment_stats['rejected'],
+                'pending': payment_stats['pending'],
+                'failed': payment_stats['failed'],
+                'refunded': payment_stats['refunded'],
+                'total_revenue': payment_stats['total_revenue'] or 0,
+                'revenue_30d': payment_stats['revenue_30d'] or 0,
             },
-            'products': {
-                'total': Product.objects.count(),
-                'active': Product.objects.filter(is_active=True).count(),
-            },
-            'winners': {
-                'total': Winner.objects.count(),
-                'pending_claims': Winner.objects.filter(claim_status='pending').count(),
-            },
+            'products': product_stats,
+            'winners': winner_stats,
             'recent': {
-                'tickets_7d': tickets.filter(created_at__gte=last_7).count(),
-                'payments_7d': payments.filter(created_at__gte=last_7).count(),
-            }
+                'tickets_7d': ticket_stats['last_7d'],
+                'payments_7d': payment_stats['last_7d'],
+            },
         }
         return Response(stats)
 

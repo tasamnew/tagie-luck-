@@ -38,28 +38,40 @@ export default function AdminDashboard() {
   const [productImages, setProductImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [campaignForm, setCampaignForm] = useState(emptyCampaign);
+  const [loading, setLoading] = useState({
+    stats: true, campaigns: true, payments: true, methods: true,
+    products: true, categories: true, winners: true,
+  });
 
-  const load = async () => {
-    try {
-      const [s, c, p, m, pr, cats, w] = await Promise.all([
-        api.get('/admin/reports/dashboard/'),
-        api.get('/campaigns/'),
-        api.get('/payments/admin/'),
-        api.get('/payments/admin/methods/'),
-        api.get('/products/items/'),
-        api.get('/products/categories/'),
-        api.get('/draws/admin/winners/'),
-      ]);
-      setStats(s.data);
-      setCampaigns(unwrapList(c.data));
-      setPayments(unwrapList(p.data));
-      setMethods(unwrapList(m.data));
-      setProducts(unwrapList(pr.data));
-      setCategories(unwrapList(cats.data));
-      setWinners(unwrapList(w.data));
-    } catch (e) {
-      setMsg(e.response?.data?.detail || 'Failed to load admin data. Make sure you are logged in as staff.');
-    }
+  // Load each section independently so a slow endpoint no longer blocks the
+  // rest of the dashboard. Products, payments, etc. render as soon as their
+  // own request finishes.
+  const load = () => {
+    const sections = [
+      ['stats', '/admin/reports/dashboard/', setStats, (d) => d],
+      ['campaigns', '/campaigns/?page_size=100', setCampaigns, unwrapList],
+      ['payments', '/payments/admin/?page_size=100', setPayments, unwrapList],
+      ['methods', '/payments/admin/methods/', setMethods, unwrapList],
+      ['products', '/products/items/?page_size=100', setProducts, unwrapList],
+      ['categories', '/products/categories/', setCategories, unwrapList],
+      ['winners', '/draws/admin/winners/?page_size=100', setWinners, unwrapList],
+    ];
+
+    sections.forEach(([key, url, setter, transform]) => {
+      setLoading((prev) => ({ ...prev, [key]: true }));
+      api
+        .get(url)
+        .then((r) => setter(transform(r.data)))
+        .catch((e) => {
+          if (key === 'stats') {
+            setMsg(
+              e.response?.data?.detail ||
+                'Failed to load admin data. Make sure you are logged in as staff.'
+            );
+          }
+        })
+        .finally(() => setLoading((prev) => ({ ...prev, [key]: false })));
+    });
   };
   useEffect(() => { if (user?.is_staff) load(); }, [user]);
 
@@ -282,7 +294,10 @@ export default function AdminDashboard() {
         </div>
 
         <div className="card p-6">
-          <h2 className="font-bold text-xl mb-4">Saved Products ({products.length})</h2>
+          <h2 className="font-bold text-xl mb-4">
+            Saved Products ({products.length})
+            {loading.products && <span className="ml-2 text-sm font-normal text-slate-400">Loading...</span>}
+          </h2>
           <div className="space-y-3 max-h-[40rem] overflow-auto pr-1">
             {products.map(p => (
               <div key={p.id} className="border border-slate-200 dark:border-slate-800 rounded-xl p-4">
@@ -312,7 +327,12 @@ export default function AdminDashboard() {
                 </div>
               </div>
             ))}
-            {products.length === 0 && <div className="text-slate-500 text-sm">No products yet. Add your first real product using the form.</div>}
+            {loading.products && products.length === 0 && (
+              <div className="text-slate-500 text-sm">Loading products...</div>
+            )}
+            {!loading.products && products.length === 0 && (
+              <div className="text-slate-500 text-sm">No products yet. Add your first real product using the form.</div>
+            )}
           </div>
         </div>
       </div>
@@ -381,7 +401,10 @@ export default function AdminDashboard() {
               </div>
             </div>
           ))}
-          {winners.length === 0 && <div className="text-slate-500 text-sm">No winners yet.</div>}
+          {loading.winners && winners.length === 0 && (
+            <div className="text-slate-500 text-sm">Loading winners...</div>
+          )}
+          {!loading.winners && winners.length === 0 && <div className="text-slate-500 text-sm">No winners yet.</div>}
         </div>
       </div>
 
@@ -413,7 +436,12 @@ export default function AdminDashboard() {
                 )}
               </div>
             ))}
-            {payments.length === 0 && <div className="text-slate-500 text-sm">No payment requests yet.</div>}
+            {loading.payments && payments.length === 0 && (
+              <div className="text-slate-500 text-sm">Loading payments...</div>
+            )}
+            {!loading.payments && payments.length === 0 && (
+              <div className="text-slate-500 text-sm">No payment requests yet.</div>
+            )}
           </div>
         </div>
 
@@ -437,6 +465,12 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               ))}
+              {loading.campaigns && campaigns.length === 0 && (
+                <div className="text-slate-500 text-sm">Loading campaigns...</div>
+              )}
+              {!loading.campaigns && campaigns.length === 0 && (
+                <div className="text-slate-500 text-sm">No campaigns yet.</div>
+              )}
             </div>
           </div>
 
